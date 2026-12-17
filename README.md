@@ -129,6 +129,6 @@ tools/start-dev.ps1   开发启动器（清 ELECTRON_RUN_AS_NODE，可选 -NoSan
 - 工具自测：`get_time`、`get_active_window`、`list_windows`（16 个窗口）、`take_screenshot`、剪贴板读取、提醒创建/列出/取消、`remember/recall/forget`、拒绝 `type_text` 且未发送按键、用户同意后 `run_shell` 返回 `lucy-selftest-ok`，审计/确认路径均走通。
 - 真实 DeepSeek 调用：对「用很短的口气介绍一下你自己，再顺手查一下现在本地几点。」模型自动调用 `get_time`（工具循环 1 次）并回复本地时间；未出现暗黑相关人设。
 - 语音：Edge TTS（`audio/mpeg` 20592 bytes）和本地 SenseVoice（识别回 `你好，我是露西。打开记事本。`）均通过 Electron 主进程模块自测。Windows SAPI 的 TTS/STT 脚本在独立 PowerShell 下通过，但在本机 DSH 受限会话里从 Electron 子进程调用不稳定，所以代码里做了 Edge TTS → SAPI、SenseVoice → SAPI 的回退；正常桌面启动时 SAPI 应该可用。真实麦克风采集/回声消除只能在桌面交互时听感验证；本会话没有自动验证真人说话。
-- VRM 已通过 `--smoke` 截图验证：模型、32 张贴图、眨眼与待机正常显示；`docs/preview/lucy-pet.png` 即 VRM 版截图。姿势已改成手臂贴身体、肘部前弯、手指轻握，待机有呼吸+轻微手臂摆动，说话时前臂小幅抬起。表情按 VRM 标准映射。
+- VRM 已通过 `--smoke` 截图验证：模型、32 张贴图、眨眼与待机正常显示；`docs/preview/lucy-pet.png` 即 VRM 版截图。手臂姿势已恢复为最初 VRM 接入时的简洁垂臂状态（上臂略向外、肘部伸直、无手腕/手指自定义扭转）；待机有呼吸与头部摆动。Kaoz 这份 VRM 只包含模型、humanoid 骨骼、标准表情与 SpringBone，**没有自带动画或“抱胸”等姿势预设**；那类动作需要另找 VRMA/mocap 动画文件再接。
 - 交互已用真实 Windows 光标/鼠标输入脚本验证（`shots/ui_drag_test.ps1`，不进仓库）：悬停躯干后 `ignoreMouseEvents` 切成 false；按下鼠标拖动使窗口位置从 `(1198,272)` 移到 `(1348,352)`（dx=150, dy=80）；松手后单击模型出现第二个窗口（聊天窗）→ 拖拽和点击聊天都通了。透明腰部缝隙等非模型点仍点击穿透。
 - Electron `33.4.11`（本机这个 Windows 会话的 sandbox 限制下启动必须带 `--no-sandbox`，用项目根目录 `start-lucy.cmd`）、Three.js `0.187`、`@pixiv/three-vrm 3.6.1`、Vite 8、TypeScript 5.9、node-edge-tts。`pnpm-lock.yaml` 已锁定。
