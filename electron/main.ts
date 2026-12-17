@@ -340,7 +340,8 @@ function applyAutoStart(enabled: boolean): void {
 
 async function runSmoke(): Promise<void> {
   try {
-    await new Promise(r => setTimeout(r, 3800))
+    const smokeDelay = Math.max(500, Number(process.env.LUCY_SMOKE_DELAY || 3800))
+    await new Promise(r => setTimeout(r, smokeDelay))
     // Fake messages only for the smoke screenshot; no history mutation.
     const samples: UiMessage[] = [
       { role: 'user', text: '露西，帮我看看现在前台是什么窗口？', ts: Date.now() - 2000 },
@@ -401,6 +402,12 @@ ipcMain.handle('model:get-vrm', () => {
     return fs.existsSync(p) ? fs.readFileSync(p) : null
   } catch { return null }
 })
+ipcMain.handle('model:get-animation', () => {
+  try {
+    const p = resourcePath('animations/natural-idle.vrma')
+    return fs.existsSync(p) ? fs.readFileSync(p) : null
+  } catch { return null }
+})
   ipcMain.handle('chat:send', async (_e, rawText: any) => {
     const text = String(rawText || '').trim()
     if (!text) return { ok: false, error: 'empty' }
@@ -432,6 +439,7 @@ ipcMain.handle('model:get-vrm', () => {
   ipcMain.on('chat:hide', () => chatWindow?.hide())
   ipcMain.on('pet:set-ignore-mouse', (_e, ignore: any) => {
     if (!petWindow || petWindow.isDestroyed()) return
+    dbg('ignoreMouse ' + (!!ignore))
     try { petWindow.setIgnoreMouseEvents(!!ignore, { forward: true }) } catch {}
   })
   ipcMain.on('pet:move-by', (_e, dx: any, dy: any) => {

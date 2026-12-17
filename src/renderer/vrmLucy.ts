@@ -1,7 +1,30 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { VRMLoaderPlugin, type VRM } from '@pixiv/three-vrm'
+import { VRMAnimationLoaderPlugin, createVRMAnimationClip, type VRMAnimation } from '@pixiv/three-vrm-animation'
 import type { LucyRig } from './lucyModel'
+
+/** Load the optional free "自然な立ち待機モーション" VRMA (not committed). */
+async function loadIdleVrma(): Promise<VRMAnimation | null> {
+  try {
+    const data: any = await window.lucy.getAnimationData()
+    if (!data || data.byteLength < 1000) return null
+    const bytes = data instanceof ArrayBuffer
+      ? new Uint8Array(data)
+      : new Uint8Array(data.buffer, data.byteOffset || 0, data.byteLength)
+    const loader = new GLTFLoader()
+    loader.register((parser) => new VRMAnimationLoaderPlugin(parser))
+    const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+    const gltf: any = await new Promise((resolve, reject) => {
+      loader.parse(buffer, '', (g) => resolve(g), (err) => reject(err))
+    })
+    const animations = gltf.userData.vrmAnimations as VRMAnimation[] | undefined
+    return animations && animations.length ? animations[0] : null
+  } catch (e) {
+    console.warn('VRMA idle load failed:', e)
+    return null
+  }
+}
 
 /**
  * Loads the user-supplied Kaoz "Lucy [VRoid] [CyberPunk]" VRM (local, not
@@ -59,15 +82,40 @@ export async function createVRMLucy(): Promise<LucyRig | null> {
   root.add(vrm.scene)
 
   const humanoid = vrm.humanoid
-  // Relax the T-pose into a natural standing pose (upper arms down by the sides).
   const lua = humanoid?.getNormalizedBoneNode('leftUpperArm')
   const rua = humanoid?.getNormalizedBoneNode('rightUpperArm')
-  if (lua) lua.rotation.z = 1.22
-  if (rua) rua.rotation.z = -1.22
   const lla = humanoid?.getNormalizedBoneNode('leftLowerArm')
   const rla = humanoid?.getNormalizedBoneNode('rightLowerArm')
-  if (lla) lla.rotation.z = 0
-  if (rla) rla.rotation.z = 0
+
+  // Prefer a real pre-made VRMA idle motion. If the local file is missing (for
+  // example on a fresh GitHub clone) fall back to the simple hanging-arm pose.
+  let mixer: THREE.AnimationMixer | null = null
+  let idleAction: THREE.AnimationAction | null = null
+  const idleAnim = await loadIdleVrma()
+  if (idleAnim) {
+    try {
+      const clip = createVRMAnimationClip(idleAnim, vrm)
+      mixer = new THREE.AnimationMixer(vrm.scene)
+      idleAction = mixer.clipAction(clip)
+      idleAction.setLoop(THREE.LoopRepeat, Infinity)
+      idleAction.play()
+      mixer.update(0)
+      console.log('[vrm] idle VRMA loaded; duration=' + clip.duration.toFixed(2) + 's tracks=' + clip.tracks.length)
+    } catch (e) {
+      console.warn('VRMA idle bind failed, using manual pose:', e)
+      mixer = null
+      idleAction = null
+    }
+  } else {
+    console.log('[vrm] no VRMA idle file; using manual hanging-arm pose')
+  }
+  if (!mixer) {
+    // Fallback: relax the T-pose into a simple hanging-arm standing pose.
+    if (lua) lua.rotation.z = 1.22
+    if (rua) rua.rotation.z = -1.22
+    if (lla) lla.rotation.z = 0
+    if (rla) rla.rotation.z = 0
+  }
 
   const headBone = humanoid?.getNormalizedBoneNode('head')
   const headBase = headBone ? headBone.rotation.clone() : null
@@ -97,6 +145,15 @@ export async function createVRMLucy(): Promise<LucyRig | null> {
   function setBlink(v: number): void { blinkValue = Math.max(0.02, Math.min(1, v)) }
 
   function update(t: number, dt: number, state: string): void {
+    if (mixer) {
+      // Mixer drives normalized humanoid bones; vrm.update() then applies them
+      // to the render bones, expressions and spring bones.
+      if (blinkName) setExp(blinkName, 1 - blinkValue)
+      if (mouthName) setExp(mouthName, state === 'speaking' ? mouthValue * 0.85 : 0)
+      mixer.update(Math.min(0.05, Math.max(0.001, dt)))
+      model.update(Math.min(0.05, Math.max(0.001, dt)))
+      return
+    }
     // Apply the tiny control proxy (written by pet.ts for cursor-follow head look).
     if (headBone && headBase) {
       const yaw = headProxy.rotation.y

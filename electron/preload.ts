@@ -16,6 +16,7 @@ const api = {
   voiceTtsEnded: () => ipcRenderer.send('voice:tts-ended'),
   voiceState: (state: string, detail?: string) => ipcRenderer.send('voice:state', { state, detail }),
   getVrmData: () => ipcRenderer.invoke('model:get-vrm'),
+  getAnimationData: () => ipcRenderer.invoke('model:get-animation'),
   onEvent: (cb: (event: any) => void) => {
     const listener = (_e: any, payload: any) => cb(payload)
     ipcRenderer.on('lucy:event', listener)

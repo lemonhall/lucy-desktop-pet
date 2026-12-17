@@ -15,6 +15,7 @@ interface LucyApi {
   voiceTtsEnded(): void
   voiceState(state: string, detail?: string): void
   getVrmData(): Promise<Uint8Array | null>
+  getAnimationData(): Promise<Uint8Array | null>
   onEvent(cb: (event: LucyEvent) => void): () => void
 }
 interface Window { lucy: LucyApi }
