@@ -17,3 +17,5 @@ resources/models/
 
 *.lnk
 
+data-test-nonexistent/
+
