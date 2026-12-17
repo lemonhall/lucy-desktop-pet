@@ -15,3 +15,5 @@ assets/models/
 public/models/
 resources/models/
 
+*.lnk
+

@@ -11,7 +11,24 @@ import { synthesizeSpeech, transcribeWav } from './voice'
 import { appRoot, resourcePath } from './ps'
 
 const IS_SMOKE = process.argv.includes('--smoke')
-const DATA_DIR = process.env.LUCY_DATA_DIR || (app.isPackaged ? path.join(app.getPath('appData'), 'lucy-desktop-pet') : path.join(appRoot(), 'data'))
+// Pick the first writable data directory. On a fresh machine or in a locked
+// down launch environment %APPDATA%\lucy-desktop-pet may be missing or
+// restricted; Electron's app.setPath('userData') then throws before any window
+// exists (after SmartScreen "Run anyway" it looked like nothing happened).
+// Fall back to a data folder beside the portable exe in that case.
+function chooseDataDir(): string {
+  const normal = app.isPackaged ? path.join(app.getPath('appData'), 'lucy-desktop-pet') : path.join(appRoot(), 'data')
+  const candidates = [process.env.LUCY_DATA_DIR, normal, path.join(path.dirname(process.execPath), 'data')].filter(Boolean) as string[]
+  for (const c of candidates) {
+    try {
+      fs.mkdirSync(c, { recursive: true })
+      fs.accessSync(c, fs.constants.R_OK | fs.constants.W_OK)
+      return c
+    } catch {}
+  }
+  return normal
+}
+const DATA_DIR = chooseDataDir()
 app.setPath('userData', DATA_DIR)
 const DEBUG_MAIN = process.argv.includes('--debug-main')
 function dbg(msg: string): void {

@@ -17,13 +17,17 @@ Windows 11 独立 3D 桌宠。主角使用现成的 VRoid VRM 模型 **「Lucy [
 
 ## 现在就能用
 
-已经在本机构建好免安装版：
+**本机请双击项目根目录的 `start-lucy.cmd` 启动**（推荐）。它会给 exe 传 `--no-sandbox`（本机 Windows 会话里 Chromium sandbox 会在创建窗口前静默崩溃），并把数据目录设为 `E:\development\lucy-desktop-pet\data`。`release\win-unpacked\Lucy Desktop Pet.exe` 未签名，第一次可能还会弹 SmartScreen，点“更多信息 → 仍要运行”。
 
-```
-E:\development\lucy-desktop-pet\release\win-unpacked\Lucy Desktop Pet.exe
+也可以手动在当前终端执行：
+
+```powershell
+& 'E:\development\lucy-desktop-pet\release\win-unpacked\Lucy Desktop Pet.exe' --no-sandbox
 ```
 
-双击 exe 即可。整个 `release\win-unpacked\` 文件夹要保持完整，可以整体拷到别处/桌面。
+直接双击 exe 在本机会因为上面的 sandbox 问题没有反应，请用 `start-lucy.cmd`。整个 `release\win-unpacked\` 文件夹要保持完整，可以整体拷到别处。
+
+数据目录的选择：`LUCY_DATA_DIR` 环境变量 →（打包版）`%APPDATA%\lucy-desktop-pet` → 便携 exe 旁的 `data`。启动时会自动创建；早先 `%APPDATA%\lucy-desktop-pet` 不存在导致 `app.setPath('userData')` 抛错的问题已修复，并且任一目录不可写时会自动换下一个。
 
 首次使用在聊天窗右上角 ⚙ 设置里填 **DeepSeek API Key**（保存后由 Electron `safeStorage` 加密；默认 `deepseek-chat` / `https://api.deepseek.com`）。也可以用环境变量 `DEEPSEEK_API_KEY` 提供 key。
 
@@ -44,7 +48,7 @@ powershell -File tools\start-dev.ps1            # 清理 ELECTRON_RUN_AS_NODE �
 powershell -File tools\start-dev.ps1 -NoSandbox # DSH 的作业对象里 Electron sandbox 会崩（仅测试用）
 ```
 
-本机在 DSH 嵌入式终端里的注意点：环境可能带 `ELECTRON_RUN_AS_NODE=1` 和受限 Job Object；此时直接跑 `electron .` 会用 Node 模式启动或崩溃。`tools\start-dev.ps1` 已处理，必要时加 `-NoSandbox`。普通资源管理器双击 exe 不需要这些。
+本机在 DSH 嵌入式终端里的注意点：环境可能带 `ELECTRON_RUN_AS_NODE=1` 和受限 Job Object；此时直接跑 `electron .` 会用 Node 模式启动或崩溃。`tools\start-dev.ps1` 已处理，必要时加 `-NoSandbox`。本机启动打包版同样需要 `--no-sandbox`，所以有 `start-lucy.cmd`。
 
 重新打包：`pnpm run pack` → `release\win-unpacked\`。`pnpm typecheck` 做 TypeScript 检查。
 
@@ -114,7 +118,7 @@ tools/start-dev.ps1   开发启动器（清 ELECTRON_RUN_AS_NODE，可选 -NoSan
 
 窗口与输入：桌宠窗口 `380×640`、`transparent`、`frame:false`、`alwaysOnTop`（`screen-saver` 层）、`skipTaskbar`、`focusable:false`。启动时 `setIgnoreMouseEvents(true, {forward:true})`，渲染进程用 `Raycaster` 判断鼠标是否真的落在 3D 模型或气泡上；在模型上才切回普通鼠标事件，所以透明区域点击会穿透到桌面。点击=开聊天；拖动=移动并保存位置。聊天窗在桌宠左侧打开，自定义标题栏可拖。
 
-数据目录：开发时是仓库内 `data/`（已 gitignore）；打包后是 `%APPDATA%\lucy-desktop-pet`（可用 `LUCY_DATA_DIR` 覆盖）。里面有 `settings.json`、`secret.json`、`memory.json`、`audit.log`、`screenshots/`、`logs/`、`tmp/`。`--debug-main` 才写 `logs/main-debug.log`。
+数据目录：开发时是仓库内 `data/`（已 gitignore）；打包版按 `LUCY_DATA_DIR` → `%APPDATA%\lucy-desktop-pet` → exe 旁 `data/` 的优先级选第一个可写的。`start-lucy.cmd` 明确用仓库的 `data/`。里面有 `settings.json`、`secret.json`、`memory.json`、`audit.log`、`screenshots/`、`logs/`、`tmp/`。`--debug-main` 才写 `logs/main-debug.log`。
 
 自动保存/单实例：场景模式（`--smoke`）不写自动保存；本应用不读写任何暗黑存档。MVP 没有做跨进程单实例锁（Electron 的 `requestSingleInstanceLock` 在本机受限会话里崩溃过），请用托盘/设置里的「退出 Lucy」退出，不要重复启动。
 
