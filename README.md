@@ -1,0 +1,120 @@
+# Lucy Desktop Pet
+
+Windows 11 独立 3D 桌宠。灵感来自赛博朋克霓虹夜之城的网跑者 Lucy：在透明置顶窗口里用 **Three.js** 实时渲染的原创程序化 3D 模型（白/青渐变长发、霓虹外套、黑色紧身衣、红色走线、青色赛博纹路），带常开语音、长期记忆和真实桌面工具。
+
+> 非官方同人/个人项目，不含 CDPR / 动画的任何模型、贴图、语音或其它资产；模型完全由 `src/renderer/lucyModel.ts` 的代码生成。仅在 Windows 11 上开发与验证。
+
+![Lucy 桌宠](docs/preview/lucy-pet.png)
+
+![聊天窗口](docs/preview/lucy-chat.png)
+
+## 现在就能用
+
+已经在本机构建好免安装版：
+
+```
+E:\development\lucy-desktop-pet\release\win-unpacked\Lucy Desktop Pet.exe
+```
+
+双击 exe 即可。整个 `release\win-unpacked\` 文件夹要保持完整，可以整体拷到别处/桌面。
+
+首次使用在聊天窗右上角 ⚙ 设置里填 **DeepSeek API Key**（保存后由 Electron `safeStorage` 加密；默认 `deepseek-chat` / `https://api.deepseek.com`）。也可以用环境变量 `DEEPSEEK_API_KEY` 提供 key。
+
+- 点击桌宠本体或它头上的气泡，打开聊天窗。
+- 拖动桌宠可移动位置（位置保存到配置里）。
+- 托盘图标：显示/隐藏聊天、静音、设置、打开数据文件夹、退出。
+- 全局快捷键：`Ctrl+Shift+L` 开/关聊天窗，`Ctrl+Shift+M` 开/关麦克风。
+- 聊天窗里 Enter 发送、Shift+Enter 换行；右上角 ⟲ 清空对话，⚙ 设置里也有「退出 Lucy」。
+
+### 从源码开发
+
+```powershell
+cd E:\development\lucy-desktop-pet
+pnpm install
+pnpm start                 # 普通终端：build 后启动 Electron
+# 或者在 DSH / VS Code 内置终端里：
+powershell -File tools\start-dev.ps1            # 清理 ELECTRON_RUN_AS_NODE 后启动
+powershell -File tools\start-dev.ps1 -NoSandbox # DSH 的作业对象里 Electron sandbox 会崩（仅测试用）
+```
+
+本机在 DSH 嵌入式终端里的注意点：环境可能带 `ELECTRON_RUN_AS_NODE=1` 和受限 Job Object；此时直接跑 `electron .` 会用 Node 模式启动或崩溃。`tools\start-dev.ps1` 已处理，必要时加 `-NoSandbox`。普通资源管理器双击 exe 不需要这些。
+
+重新打包：`pnpm run pack` → `release\win-unpacked\`。`pnpm typecheck` 做 TypeScript 检查。
+
+## 语音：常开监听，不按 V
+
+默认开启（设置里可以关）：
+
+1. 桌宠渲染进程用 `getUserMedia` 持续采集麦克风，`src/renderer/voice.ts` 做本地 VAD：自适应底噪、预录 6 帧、静音 8 帧收尾、最长 18 秒，16k 单声道 PCM WAV。
+2. 语音交给主进程 STT：
+   - **首选本地 SenseVoice**（`electron/sensevoice.ts`，sherpa-onnx）——本机复用 DSH 已安装的模型/运行时：
+     `~/.dsh/speech-to-text/sensevoice/models/sensevoice-onnx/model.int8.onnx` 与 `tokens.txt`；
+     addon 在 `~/.dsh/profiles/desktop/.../sherpa-onnx.node` 或 `E:\development\ura-asr\...`。
+     可用 `LUCY_STT_MODEL_ROOT`、`LUCY_SHERPA_ADDON` 覆盖。
+   - 其次回退 Windows 中文桌面听写（SAPI）。
+   - 设置里的「自建 STT URL」可接 OpenAI 兼容 `/audio/transcriptions`（multipart 上传 wav）。
+3. ASR 出文字后才进 Agent（DeepSeek Chat Completions + 工具循环）；回复先显示气泡/聊天，再 TTS：
+   - **默认 Edge 神经网络语音**（`node-edge-tts`，默认 `zh-CN-XiaoyiNeural`，无需 key），更自然；
+   - Edge 失败时回退 Windows `System.Speech` SAPI（默认 `Microsoft Huihui Desktop`，需要 Windows PowerShell 5.1/离线语音）；
+   - 设置里「自建 TTS URL」可接 OpenAI 兼容 `/audio/speech`；
+   - `ttsVoice` 填 `Neural` 语音名用 Edge；填 `Microsoft ... Desktop` 用 SAPI。
+4. 播放语音时渲染进程暂停 VAD（`sound` 不再被自己的回声触发），语音结束或失败会自动恢复；回复的合成/播放失败只影响声音，不影响文字。
+5. 麦克风隐私：本地 VAD + SenseVoice 都在本机；`原始音频不上传`，只有转录后的文字发给 LLM（Edge TTS 会把要朗读的回复文字发给微软语音服务）。`Ctrl+Shift+M` 随时静音；聊天窗底部显示麦克风状态。
+
+默认是 **免唤醒** 的「自然模式」：任何清晰的短句都会被当作对 Lucy 说的。如果不想应答电视/旁人，设置里勾选「只响应叫露西/Lucy 的句子」并在「唤醒词」填 `lucy`/`露西`。当前脚本不做声纹识别，这是后续可以加的功能。
+
+## 工具与权限
+
+Agent 工具定义在 `electron/tools.ts`。`observe`/`action` 类自动执行并记 `audit.log`；`confirm` 类默认每次弹原生确认框，拒绝就停手不重试（设置里可关闭「每次确认」；不建议）。
+
+| 工具 | 风险 | 说明 |
+|---|---|---|
+| `get_time` | observe | 当前本地时间/星期/时区 |
+| `get_active_window`、`list_windows` | observe | 前台窗口 / 可见窗口列表（Win32 EnumWindows + GetWindowText） |
+| `take_screenshot` | observe | 主屏截图存本地 PNG |
+| `clipboard_read`、`clipboard_write` | observe / action | 读写系统剪贴板 |
+| `open_url`、`open_app` | action | 默认浏览器开 http(s) URL；打开已知别名（notepad/calc/explorer/paint/terminal/code/cmd/…）或已存在绝对路径 |
+| `media_control`、`volume_control` | action | 播放暂停/上一首/下一首/停止；音量加减/静音（Win32 媒体键） |
+| `create_reminder`、`list_reminders`、`cancel_reminder` | action/observe | 定时提醒，到点发 Windows 通知、聊天+桌宠气泡并（若开语音）语音提醒 |
+| `remember`、`recall_memory`、`forget_memory` | action/observe | 长期记忆（`memory.json`，最多 120 条，重要度 1–5） |
+| `type_text` | **confirm** | 把文本通过剪贴板粘贴到当前窗口，之后恢复原剪贴板 |
+| `press_hotkey` | **confirm** | 向当前窗口发送组合键（ctrl+s、alt+tab 等） |
+| `run_shell` | **confirm** | 用 PowerShell 执行命令，30 秒超时，stdout/stderr 返回 Agent |
+
+权限/密钥注意：`apiKey`、可选 `sttApiKey/ttsApiKey` 保存在主进程；发给渲染层的 `publicSettings()` 永远把后两者置空，`apiKey` 从不下发。敏感凭据不写进聊天记忆（system prompt 明确要求）。`audit.log` 只记工具名/风险/是否成功/简短摘要。
+
+## 架构
+
+```
+electron/main.ts       Electron 主进程：窗口/托盘/热键/IPC/调度/TTS 播放派发
+electron/preload.ts    contextBridge 暴露 window.lucy
+electron/config.ts     settings.json + safeStorage 加密的 secret.json
+electron/memory.ts     长期记忆与提醒 JSON 存储
+electron/tools.ts      桌面工具 + 确认 + 审计日志 + 提醒调度
+electron/agent.ts      DeepSeek Chat Completions 工具循环 + 人设 system prompt
+electron/voice.ts      STT/TTS 入口（SenseVoice / HTTP / SAPI；Edge TTS / HTTP / SAPI）
+electron/sensevoice.ts 本地 sherpa-onnx SenseVoice 识别
+electron/ps.ts         超时安全的 pwsh/powershell 子进程与路径解析
+src/renderer/pet.ts    透明桌宠窗口：Three.js 场景、拖拽/点击穿透、悬浮气泡、VAD、语音播放
+src/renderer/lucyModel.ts  原创程序化 3D Lucy（约 250 个几何体；头发/眼睛/嘴/外套/紧身衣/靴子/赛博线）
+src/renderer/voice.ts  渐变式能量 VAD + 16k WAV 编码
+src/renderer/chat.ts   / chat.css：玻璃霓虹聊天窗 + 设置弹窗
+resources/*.ps1        Windows SAPI/媒体键/窗口枚举辅助
+tools/start-dev.ps1   开发启动器（清 ELECTRON_RUN_AS_NODE，可选 -NoSandbox）
+```
+
+窗口与输入：桌宠窗口 `380×640`、`transparent`、`frame:false`、`alwaysOnTop`（`screen-saver` 层）、`skipTaskbar`、`focusable:false`。启动时 `setIgnoreMouseEvents(true, {forward:true})`，渲染进程用 `Raycaster` 判断鼠标是否真的落在 3D 模型或气泡上；在模型上才切回普通鼠标事件，所以透明区域点击会穿透到桌面。点击=开聊天；拖动=移动并保存位置。聊天窗在桌宠左侧打开，自定义标题栏可拖。
+
+数据目录：开发时是仓库内 `data/`（已 gitignore）；打包后是 `%APPDATA%\lucy-desktop-pet`（可用 `LUCY_DATA_DIR` 覆盖）。里面有 `settings.json`、`secret.json`、`memory.json`、`audit.log`、`screenshots/`、`logs/`、`tmp/`。`--debug-main` 才写 `logs/main-debug.log`。
+
+自动保存/单实例：场景模式（`--smoke`）不写自动保存；本应用不读写任何暗黑存档。MVP 没有做跨进程单实例锁（Electron 的 `requestSingleInstanceLock` 在本机受限会话里崩溃过），请用托盘/设置里的「退出 Lucy」退出，不要重复启动。
+
+## 验证记录
+
+- `pnpm typecheck` 通过；`pnpm build` 通过；`electron-builder --win dir` 生成可运行的 `release/win-unpacked/Lucy Desktop Pet.exe`。
+- 开发版 `--smoke` 自动截图：`docs/preview/lucy-pet.png`、`lucy-chat.png`、`lucy-settings.png`（smoke 下语音暂时关闭，所以设置页复选框是未勾选状态；真实默认是开启）。
+- 工具自测：`get_time`、`get_active_window`、`list_windows`（16 个窗口）、`take_screenshot`、剪贴板读取、提醒创建/列出/取消、`remember/recall/forget`、拒绝 `type_text` 且未发送按键、用户同意后 `run_shell` 返回 `lucy-selftest-ok`，审计/确认路径均走通。
+- 真实 DeepSeek 调用：对「用很短的口气介绍一下你自己，再顺手查一下现在本地几点。」模型自动调用 `get_time`（工具循环 1 次）并回复本地时间；未出现暗黑相关人设。
+- 语音：Edge TTS（`audio/mpeg` 20592 bytes）和本地 SenseVoice（识别回 `你好，我是露西。打开记事本。`）均通过 Electron 主进程模块自测。Windows SAPI 的 TTS/STT 脚本在独立 PowerShell 下通过，但在本机 DSH 受限会话里从 Electron 子进程调用不稳定，所以代码里做了 Edge TTS → SAPI、SenseVoice → SAPI 的回退；正常桌面启动时 SAPI 应该可用。真实麦克风采集/回声消除只能在桌面交互时听感验证；本会话没有自动验证真人说话。
+- 限制：程序化 3D 是低多边形手办风，不是官方 2D 立绘的精确复刻；发型/面部/服装比例仍是近似。单屏透明窗截图在隐藏窗口时 DOM 气泡可能不入帧，`--smoke` 会先 `showInactive` 再截图；实际显示正常。
+- 依赖：Electron `33.4.11`（本机 DSH 嵌入终端的 sandbox 限制下需要 `--no-sandbox`；普通启动不需要）、Three.js `0.187`、Vite 8、TypeScript 5.9、node-edge-tts。`pnpm-lock.yaml` 已锁定。

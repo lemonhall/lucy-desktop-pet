@@ -1,0 +1,62 @@
+:root { color-scheme: dark; --cyan: #5ceaff; --pink: #ff5fc8; --ink: #e8f6ff; }
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; width: 100%; height: 100%; overflow: hidden;
+  background: transparent !important;
+  user-select: none;
+  font-family: "Segoe UI Variable", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+}
+body.over-pet { cursor: grab; }
+body.over-pet:active { cursor: grabbing; }
+#stage { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+#stage canvas { width: 100%; height: 100%; display: block; }
+
+#bubble {
+  position: absolute; left: 50%; top: 10px; transform: translate(-50%, -8px) scale(0.96);
+  width: min(336px, calc(100vw - 24px)); padding: 10px 14px 10px 15px;
+  border-radius: 16px 16px 16px 5px;
+  color: var(--ink); font-size: 13.5px; line-height: 1.5; font-weight: 500;
+  background: linear-gradient(155deg, rgba(8, 16, 29, 0.94), rgba(17, 10, 29, 0.92));
+  border: 1px solid rgba(92, 234, 255, 0.5);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), 0 0 22px rgba(73, 224, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+  opacity: 0; pointer-events: none; transition: opacity 0.22s ease, transform 0.22s ease;
+  word-break: break-word;
+  display: none;
+}
+#bubble.show { display: block; opacity: 1; transform: translate(-50%, 0) scale(1); }
+#bubble::before {
+  content: ""; position: absolute; left: -1px; top: 12px; bottom: 12px; width: 3px;
+  border-radius: 3px; background: linear-gradient(var(--cyan), var(--pink));
+  box-shadow: 0 0 12px rgba(92, 234, 255, 0.55);
+}
+#bubble[data-kind="user"] {
+  border-color: rgba(255, 95, 200, 0.48);
+  background: linear-gradient(155deg, rgba(26, 12, 29, 0.94), rgba(12, 13, 28, 0.92));
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), 0 0 22px rgba(255, 95, 200, 0.13);
+}
+#bubble[data-kind="user"]::before { background: linear-gradient(var(--pink), var(--cyan)); }
+#bubble-text { display: block; }
+
+#mic {
+  position: absolute; left: 16px; bottom: 15px; display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 9px 4px 7px; border-radius: 999px; font-size: 10px; letter-spacing: 0.1em;
+  color: #8be9ff; background: rgba(7, 13, 22, 0.66); border: 1px solid rgba(92, 234, 255, 0.25);
+  opacity: 0.78;
+}
+#mic .mic-icon { font-size: 9px; line-height: 1; text-shadow: 0 0 8px currentColor; }
+#mic[data-state="listening"] { color: #83f3ff; border-color: rgba(92, 234, 255, 0.4); }
+#mic[data-state="listening"] .mic-icon { animation: micPulse 1.8s ease-in-out infinite; }
+#mic[data-state="processing"], #mic[data-state="thinking"] { color: #ffd98a; border-color: rgba(255, 217, 138, 0.42); }
+#mic[data-state="processing"] .mic-icon, #mic[data-state="thinking"] .mic-icon { animation: micPulse 0.7s ease-in-out infinite; }
+#mic[data-state="speaking"] { color: #ff95df; border-color: rgba(255, 95, 200, 0.42); }
+#mic[data-state="muted"], #mic[data-state="disabled"] { color: #8a94a6; border-color: rgba(138, 148, 166, 0.28); }
+#mic[data-state="error"] { color: #ff9a9a; border-color: rgba(255, 110, 110, 0.4); }
+@keyframes micPulse { 0%, 100% { opacity: 0.45; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.25); } }
+
+#hint {
+  position: absolute; right: 12px; bottom: 16px; font-size: 10px; letter-spacing: 0.04em;
+  color: rgba(214, 243, 255, 0.55); padding: 4px 8px; border-radius: 8px;
+  background: rgba(7, 12, 21, 0.42); border: 1px solid rgba(255, 255, 255, 0.07);
+  opacity: 0; transition: opacity 0.6s ease; pointer-events: none;
+}
+body.over-pet #hint { opacity: 1; }

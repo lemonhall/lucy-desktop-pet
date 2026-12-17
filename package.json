@@ -1,0 +1,58 @@
+{
+  "name": "lucy-desktop-pet",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A standalone Windows 11 3D desktop companion inspired by a neon netrunner, with always-on voice, memory and desktop tools.",
+  "main": "dist-electron/electron/main.js",
+  "author": "lemonhall",
+  "license": "MIT",
+  "scripts": {
+    "build:main": "tsc -p tsconfig.main.json",
+    "build:renderer": "vite build",
+    "build": "npm run build:main && npm run build:renderer",
+    "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.renderer.json",
+    "start": "npm run build && electron .",
+    "dev": "npm run build && electron .",
+    "pack": "npm run build && electron-builder --win dir",
+    "dist": "npm run build && electron-builder --win nsis"
+  },
+  "dependencies": {
+    "node-edge-tts": "^1.2.12",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/three": "^0.187.0",
+    "electron": "^33.4.11",
+    "electron-builder": "^26.0.0",
+    "typescript": "^5.9.0",
+    "vite": "^8.4.4"
+  },
+  "build": {
+    "appId": "com.lemonhall.lucydesktoppet",
+    "productName": "Lucy Desktop Pet",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "resources/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "resources/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "LucyDesktopPet-${version}"
+    }
+  }
+}

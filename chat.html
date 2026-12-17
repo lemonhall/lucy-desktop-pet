@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'" />
+    <title>Lucy</title>
+    <link rel="stylesheet" href="./src/renderer/chat.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header id="titlebar">
+        <div class="brand">
+          <div class="brand-orb"></div>
+          <div>
+            <div class="brand-title">LUCY <span>// DESKTOP PET</span></div>
+            <div class="brand-sub" id="status-line">夜间频道 · v0.1</div>
+          </div>
+        </div>
+        <div class="win-actions">
+          <button id="btn-clear" class="icon-btn" title="清空对话">⟲</button>
+          <button id="btn-settings" class="icon-btn" title="设置">⚙</button>
+          <button id="btn-hide" class="icon-btn close" title="隐藏窗口（Ctrl+Shift+L）">✕</button>
+        </div>
+      </header>
+
+      <section id="hero">
+        <div class="hero-kicker">NEON NETRUNNER // ONLINE</div>
+        <div class="hero-title">晚上好，老板。</div>
+        <div class="hero-copy">叫我露西就行。直接说话，或者在这儿敲字——我能看窗口、开应用、调音量、截屏、记事、设提醒。</div>
+        <div class="chips">
+          <button class="chip" data-say="现在前台是什么窗口？">现在前台是什么窗口？</button>
+          <button class="chip" data-say="帮我建个 1 分钟后的提醒：喝口水。">1 分钟后提醒我喝水</button>
+          <button class="chip" data-say="把系统音量调低一点。">音量调低一点</button>
+          <button class="chip" data-say="记住我喜欢简洁一点的回答。">记住我的偏好</button>
+        </div>
+        <div class="hero-foot">常开麦克风 · 本地 VAD → 本地听写 → 工具循环 → 语音回复。不想让我听就按 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>。</div>
+      </section>
+
+      <main id="messages"></main>
+
+      <div id="busy-indicator"><span class="dot"></span><span id="busy-text">露西在想…</span></div>
+
+      <footer id="composer">
+        <div id="voice-line">
+          <span class="voice-dot" id="voice-dot"></span>
+          <span id="voice-status">麦克风：启动中</span>
+          <span class="sep">·</span>
+          <span id="shortcut-hint">说话即可，无需按键</span>
+        </div>
+        <div class="input-row">
+          <textarea id="input" rows="1" placeholder="和露西说点什么…（Enter 发送，Shift+Enter 换行）" spellcheck="false"></textarea>
+          <button id="btn-send" class="send-btn">发送</button>
+        </div>
+      </footer>
+    </div>
+
+    <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <div class="modal-title">露西 · 设置</div>
+            <div class="modal-sub">配置保存在本机 userData，不写入代码仓库。</div>
+          </div>
+          <button id="settings-close" class="icon-btn" title="关闭">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="section-label">大脑 · DeepSeek</div>
+          <label class="field"><span>API Key <em id="key-state">未配置</em></span>
+            <input id="set-api-key" type="password" autocomplete="off" placeholder="留空表示保持现有 Key 不变" />
+          </label>
+          <label class="check"><input id="set-clear-key" type="checkbox" /> 清除已保存的 API Key</label>
+          <div class="row2">
+            <label class="field"><span>Model</span><input id="set-model" type="text" /></label>
+            <label class="field"><span>Base URL</span><input id="set-base" type="text" /></label>
+          </div>
+
+          <div class="section-label">声音 · 全局监听</div>
+          <label class="check"><input id="set-voice" type="checkbox" /> 启用常开麦克风（本地 VAD + 本地听写）</label>
+          <label class="check"><input id="set-wake" type="checkbox" /> 只响应叫「露西 / Lucy」的句子</label>
+          <div class="row2">
+            <label class="field"><span>唤醒词（上面勾选时生效）</span><input id="set-wake-word" type="text" /></label>
+            <label class="field"><span>TTS 音色</span><input id="set-tts-voice" type="text" /></label>
+          </div>
+          <div class="row2">
+            <label class="field"><span>语速（-10 ~ 10）</span><input id="set-tts-rate" type="number" min="-10" max="10" step="1" /></label>
+            <label class="check compact"><input id="set-speak" type="checkbox" /> 文字聊天也语音回复</label>
+          </div>
+          <details class="advanced">
+            <summary>高级：自建 STT / TTS 接口（可选，留空走 Windows 本地 SAPI）</summary>
+            <label class="field"><span>STT URL（OpenAI 兼容 /audio/transcriptions）</span><input id="set-stt-url" type="text" placeholder="留空 = Windows 本地听写" /></label>
+            <label class="field"><span>STT API Key</span><input id="set-stt-key" type="password" autocomplete="off" placeholder="可选" /></label>
+            <label class="field"><span>TTS URL（OpenAI 兼容 /audio/speech）</span><input id="set-tts-url" type="text" placeholder="留空 = Windows SAPI" /></label>
+            <label class="field"><span>TTS API Key</span><input id="set-tts-key" type="password" autocomplete="off" placeholder="可选" /></label>
+          </details>
+
+          <div class="section-label">桌面 · 边界</div>
+          <label class="check"><input id="set-confirm" type="checkbox" /> 粘贴文字 / 发快捷键 / PowerShell 每次弹确认</label>
+          <label class="check"><input id="set-autostart" type="checkbox" /> Windows 登录后自动启动（打包版生效）</label>
+          <label class="check"><input id="set-on-top" type="checkbox" /> 桌宠始终置顶</label>
+          <div class="settings-note">原始麦克风音频不上传。常开麦克风会把本地识别出的语音文字交给 LLM；播放回复时会暂停拾音。一键静音：<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>。</div>
+        </div>
+        <div class="modal-foot">
+          <button id="btn-folder" class="ghost-btn">打开数据文件夹</button>
+          <button id="btn-quit" class="ghost-btn">退出 Lucy</button>
+          <span class="grow"></span>
+          <button id="settings-cancel" class="ghost-btn">取消</button>
+          <button id="settings-save" class="send-btn">保存设置</button>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="./src/renderer/chat.ts"></script>
+  </body>
+</html>

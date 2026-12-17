@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-electron/
+release/
+shots/
+*.log
+*.tsbuildinfo
+.DS_Store
+.env
+data/
