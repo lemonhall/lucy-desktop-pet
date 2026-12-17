@@ -143,6 +143,7 @@ async function onReady(): Promise<void> {
   dbg('tray created')
   registerShortcuts()
   dbg('shortcuts registered')
+  startPetPointerTracking()
   applyAutoStart(config.get().autoStart)
   setVoiceState('starting')
   sendToChat('history', { messages: chatHistory() })
@@ -151,6 +152,35 @@ async function onReady(): Promise<void> {
   sendToChat('busy', { busy })
   if (IS_SMOKE) runSmoke()
   dbg('onReady done')
+}
+
+// Poll the cursor from the main process instead of relying on
+// setIgnoreMouseEvents(forward:true) to deliver mousemove events. Forwarding
+// is unreliable for a frameless transparent non-focusable window on Windows,
+// which left the pet click-through forever (no drag, no click-to-chat).
+let petPointerTimer: ReturnType<typeof setInterval> | null = null
+function startPetPointerTracking(): void {
+  if (petPointerTimer) return
+  let lastInside = false
+  let lastX = -1
+  let lastY = -1
+  petPointerTimer = setInterval(() => {
+    if (!petWindow || petWindow.isDestroyed()) return
+    const point = screen.getCursorScreenPoint()
+    const cb = petWindow.getContentBounds()
+    const inside = point.x >= cb.x && point.x < cb.x + cb.width && point.y >= cb.y && point.y < cb.y + cb.height
+    if (!inside) {
+      if (lastInside) { lastInside = false; sendToPet('pointer', { inside: false, x: 0, y: 0 }) }
+      return
+    }
+    const x = point.x - cb.x
+    const y = point.y - cb.y
+    if (lastInside && Math.abs(x - lastX) < 0.5 && Math.abs(y - lastY) < 0.5) return
+    lastInside = true
+    lastX = x
+    lastY = y
+    sendToPet('pointer', { inside: true, x, y })
+  }, 33)
 }
 
 function petWindowPosition(): { x: number; y: number } {

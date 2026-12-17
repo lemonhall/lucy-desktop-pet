@@ -94,6 +94,7 @@ function hitModel(clientX: number, clientY: number): boolean {
   ndc.x = (clientX / window.innerWidth) * 2 - 1
   ndc.y = -(clientY / window.innerHeight) * 2 + 1
   raycaster.setFromCamera(ndc, camera)
+  rig.root.updateMatrixWorld(true)
   const hits = raycaster.intersectObject(rig.root, true)
   return hits.length > 0
 }
@@ -237,6 +238,24 @@ window.lucy.onEvent((ev) => {
     case 'pet_bubble':
       showBubble(String(ev.text || ''), ev.kind === 'user' ? 'user' : 'assistant', Number(ev.ttl || 6500))
       break
+    case 'pointer': {
+      // Main process polls screen.getCursorScreenPoint() and pushes the
+      // window-relative position here. This works even while the window is
+      // click-through, so hover can reliably re-enable mouse input.
+      if (drag) break
+      if (!ev.inside) {
+        pointerX = 0
+        pointerY = 0
+        setInteractive(false)
+        break
+      }
+      const x = Number(ev.x || 0)
+      const y = Number(ev.y || 0)
+      pointerX = (x / window.innerWidth) * 2 - 1
+      pointerY = (y / window.innerHeight) * 2 - 1
+      setInteractive(hitModel(x, y) || insideBubble(x, y))
+      break
+    }
     case 'pet_state':
       setPetState(String(ev.state || 'idle'))
       break
@@ -265,16 +284,10 @@ async function boot(): Promise<void> {
   window.lucy.setIgnoreMouse(true)
 }
 
-window.addEventListener('mousemove', (e) => {
-  pointerX = (e.clientX / window.innerWidth) * 2 - 1
-  pointerY = (e.clientY / window.innerHeight) * 2 - 1
-  if (drag) return
-  const over = hitModel(e.clientX, e.clientY) || insideBubble(e.clientX, e.clientY)
-  setInteractive(over)
-})
-document.addEventListener('mouseleave', () => {
-  if (!drag) setInteractive(false)
-})
+// Pointer position / interactivity is driven by the main-process cursor
+// polling above. The old local mousemove handler conflicted with it (the
+// first real mousemove after enabling input used different client coordinates
+// and immediately flipped the window back to click-through).
 const canvas = renderer.domElement
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return
@@ -300,8 +313,9 @@ window.addEventListener('pointerup', (e) => {
   try { canvas.releasePointerCapture(e.pointerId) } catch {}
   if (wasMoved) window.lucy.savePetPosition()
   else window.lucy.openChat()
-  const over = hitModel(e.clientX, e.clientY)
-  setInteractive(over)
+  // Re-evaluate at the release point so a click immediately after a drag
+  // still works even before the cursor moves again.
+  setInteractive(hitModel(e.clientX, e.clientY) || insideBubble(e.clientX, e.clientY))
 })
 
 window.addEventListener('resize', () => {

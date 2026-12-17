@@ -59,15 +59,38 @@ export async function createVRMLucy(): Promise<LucyRig | null> {
   root.add(vrm.scene)
 
   const humanoid = vrm.humanoid
-  // Relax the T-pose into a natural standing pose (upper arms down by the sides).
-  const lua = humanoid?.getNormalizedBoneNode('leftUpperArm')
-  const rua = humanoid?.getNormalizedBoneNode('rightUpperArm')
-  if (lua) lua.rotation.z = 1.22
-  if (rua) rua.rotation.z = -1.22
-  const lla = humanoid?.getNormalizedBoneNode('leftLowerArm')
-  const rla = humanoid?.getNormalizedBoneNode('rightLowerArm')
-  if (lla) lla.rotation.z = 0
-  if (rla) rla.rotation.z = 0
+  // Relax the T-pose into a natural standing pose: arms closer to the body,
+  // elbows bent slightly forward and fingers gently curled (instead of the
+  // stiff flat "chopsticks" default).
+  const nb = (name: string): THREE.Object3D | null | undefined => humanoid?.getNormalizedBoneNode(name as any)
+  const lua = nb('leftUpperArm')
+  const rua = nb('rightUpperArm')
+  const lla = nb('leftLowerArm')
+  const rla = nb('rightLowerArm')
+  if (lua) lua.rotation.set(0.04, 0.03, 1.31)
+  if (rua) rua.rotation.set(0.04, -0.03, -1.31)
+  if (lla) lla.rotation.set(0, -0.34, 0.02)
+  if (rla) rla.rotation.set(0, 0.34, -0.02)
+  for (const side of ['left', 'right']) {
+    const s = side === 'left' ? -1 : 1
+    for (const [finger, a, b, c] of [['Index', 0.20, 0.24, 0.16], ['Middle', 0.24, 0.28, 0.18], ['Ring', 0.28, 0.30, 0.18], ['Little', 0.32, 0.32, 0.2]] as [string, number, number, number][]) {
+      const proximal = nb(`${side}${finger}Proximal`)
+      const intermediate = nb(`${side}${finger}Intermediate`)
+      const distal = nb(`${side}${finger}Distal`)
+      if (proximal) proximal.rotation.z = s * a
+      if (intermediate) intermediate.rotation.z = s * b
+      if (distal) distal.rotation.z = s * c
+    }
+    const thumbProximal = nb(`${side}ThumbProximal`)
+    const thumbDistal = nb(`${side}ThumbDistal`)
+    if (thumbProximal) thumbProximal.rotation.z = s * 0.14
+    if (thumbDistal) thumbDistal.rotation.z = s * 0.18
+  }
+  // Remember the pose so update() can add breathing / idle micro-motion.
+  const luaZ = lua ? lua.rotation.z : 0
+  const ruaZ = rua ? rua.rotation.z : 0
+  const llaY = lla ? lla.rotation.y : 0
+  const rlaY = rla ? rla.rotation.y : 0
 
   const headBone = humanoid?.getNormalizedBoneNode('head')
   const headBase = headBone ? headBone.rotation.clone() : null
@@ -115,6 +138,14 @@ export async function createVRMLucy(): Promise<LucyRig | null> {
     if (spine) spine.rotation.z = Math.sin(t * 0.8) * 0.012
     const hips = humanoid?.getNormalizedBoneNode('hips')
     if (hips) hips.rotation.y = Math.sin(t * 0.37) * 0.025
+    // Relaxed arm sway + breathing; while speaking the forearms lift a little
+    // as a tiny conversational gesture rather than staying statue-still.
+    const breathe = Math.sin(t * 1.25)
+    if (lua) lua.rotation.z = luaZ + breathe * 0.012
+    if (rua) rua.rotation.z = ruaZ - Math.sin(t * 1.25 + 0.4) * 0.012
+    const speakingLift = state === 'speaking' ? 0.055 + Math.sin(t * 2.6) * 0.035 : 0
+    if (lla) lla.rotation.y = llaY - Math.sin(t * 1.05 + 0.6) * 0.025 - speakingLift
+    if (rla) rla.rotation.y = rlaY + Math.sin(t * 1.05 + 1.1) * 0.025 + speakingLift
 
     model.update(Math.min(0.05, Math.max(0.001, dt)))
   }

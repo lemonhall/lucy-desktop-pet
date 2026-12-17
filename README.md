@@ -116,7 +116,7 @@ resources/models/lucy.vrm  第三方 VRM 模型（gitignored，不上传）
 tools/start-dev.ps1   开发启动器（清 ELECTRON_RUN_AS_NODE，可选 -NoSandbox）
 ```
 
-窗口与输入：桌宠窗口 `380×640`、`transparent`、`frame:false`、`alwaysOnTop`（`screen-saver` 层）、`skipTaskbar`、`focusable:false`。启动时 `setIgnoreMouseEvents(true, {forward:true})`，渲染进程用 `Raycaster` 判断鼠标是否真的落在 3D 模型或气泡上；在模型上才切回普通鼠标事件，所以透明区域点击会穿透到桌面。点击=开聊天；拖动=移动并保存位置。聊天窗在桌宠左侧打开，自定义标题栏可拖。
+窗口与输入：桌宠窗口 `380×640`、`transparent`、`frame:false`、`alwaysOnTop`（`screen-saver` 层）、`skipTaskbar`、`focusable:false`。窗口默认 `setIgnoreMouseEvents(true)` 点击穿透；主进程每 33ms 用 `screen.getCursorScreenPoint()` 轮询光标，把窗口内坐标发给渲染进程，渲染进程用 `Raycaster` 对当前 VRM 网格做命中测试（气泡也参与），只有命中模型/气泡才关闭 `ignoreMouseEvents`，透明区域仍穿透到桌面。**不再依赖 Electron `forward:true` 的 mousemove 转发**——在无边框透明非焦点窗口上它不稳定，之前所以点击/拖拽没反应。点击=开聊天；按住拖动=移动并保存位置；鼠标离开后自动恢复穿透。聊天窗在桌宠左侧打开，自定义标题栏可拖。
 
 数据目录：开发时是仓库内 `data/`（已 gitignore）；打包版按 `LUCY_DATA_DIR` → `%APPDATA%\lucy-desktop-pet` → exe 旁 `data/` 的优先级选第一个可写的。`start-lucy.cmd` 明确用仓库的 `data/`。里面有 `settings.json`、`secret.json`、`memory.json`、`audit.log`、`screenshots/`、`logs/`、`tmp/`。`--debug-main` 才写 `logs/main-debug.log`。
 
@@ -129,5 +129,6 @@ tools/start-dev.ps1   开发启动器（清 ELECTRON_RUN_AS_NODE，可选 -NoSan
 - 工具自测：`get_time`、`get_active_window`、`list_windows`（16 个窗口）、`take_screenshot`、剪贴板读取、提醒创建/列出/取消、`remember/recall/forget`、拒绝 `type_text` 且未发送按键、用户同意后 `run_shell` 返回 `lucy-selftest-ok`，审计/确认路径均走通。
 - 真实 DeepSeek 调用：对「用很短的口气介绍一下你自己，再顺手查一下现在本地几点。」模型自动调用 `get_time`（工具循环 1 次）并回复本地时间；未出现暗黑相关人设。
 - 语音：Edge TTS（`audio/mpeg` 20592 bytes）和本地 SenseVoice（识别回 `你好，我是露西。打开记事本。`）均通过 Electron 主进程模块自测。Windows SAPI 的 TTS/STT 脚本在独立 PowerShell 下通过，但在本机 DSH 受限会话里从 Electron 子进程调用不稳定，所以代码里做了 Edge TTS → SAPI、SenseVoice → SAPI 的回退；正常桌面启动时 SAPI 应该可用。真实麦克风采集/回声消除只能在桌面交互时听感验证；本会话没有自动验证真人说话。
-- VRM 已通过 `--smoke` 截图验证：模型、32 张贴图、眨眼与待机正常显示；`docs/preview/lucy-pet.png` 即 VRM 版截图（角色偏手办比例、姿势为自然下垂；表情按 VRM 标准映射）。只在 idle 状态截了图；说话口型/抬头低头/拖拽点击的 VRM 交互按代码路径接通，未逐一做动画录屏验证。
-- 依赖：Electron `33.4.11`（本机 DSH 嵌入终端的 sandbox 限制下需要 `--no-sandbox`；普通启动不需要）、Three.js `0.187`、`@pixiv/three-vrm 3.6.1`、Vite 8、TypeScript 5.9、node-edge-tts。`pnpm-lock.yaml` 已锁定。
+- VRM 已通过 `--smoke` 截图验证：模型、32 张贴图、眨眼与待机正常显示；`docs/preview/lucy-pet.png` 即 VRM 版截图。姿势已改成手臂贴身体、肘部前弯、手指轻握，待机有呼吸+轻微手臂摆动，说话时前臂小幅抬起。表情按 VRM 标准映射。
+- 交互已用真实 Windows 光标/鼠标输入脚本验证（`shots/ui_drag_test.ps1`，不进仓库）：悬停躯干后 `ignoreMouseEvents` 切成 false；按下鼠标拖动使窗口位置从 `(1198,272)` 移到 `(1348,352)`（dx=150, dy=80）；松手后单击模型出现第二个窗口（聊天窗）→ 拖拽和点击聊天都通了。透明腰部缝隙等非模型点仍点击穿透。
+- Electron `33.4.11`（本机这个 Windows 会话的 sandbox 限制下启动必须带 `--no-sandbox`，用项目根目录 `start-lucy.cmd`）、Three.js `0.187`、`@pixiv/three-vrm 3.6.1`、Vite 8、TypeScript 5.9、node-edge-tts。`pnpm-lock.yaml` 已锁定。
