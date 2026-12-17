@@ -8,3 +8,7 @@ shots/
 .DS_Store
 .env
 data/
+
+# third-party character models (do not redistribute)
+assets/models/
+
