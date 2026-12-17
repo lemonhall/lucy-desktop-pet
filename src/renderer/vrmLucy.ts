@@ -67,19 +67,19 @@ export async function createVRMLucy(): Promise<LucyRig | null> {
   const rua = nb('rightUpperArm')
   const lla = nb('leftLowerArm')
   const rla = nb('rightLowerArm')
-  if (lua) lua.rotation.set(0.04, 0.03, 1.42)
-  if (rua) rua.rotation.set(0.04, -0.03, -1.42)
-  if (lla) lla.rotation.set(0, -0.2, 0.02)
-  if (rla) rla.rotation.set(0, 0.2, -0.02)
+  if (lua) lua.rotation.set(0.04, 0.03, 1.44)
+  if (rua) rua.rotation.set(0.04, -0.03, -1.44)
+  if (lla) lla.rotation.set(0, -0.12, 0.02)
+  if (rla) rla.rotation.set(0, 0.12, -0.02)
   // Relax the wrists inward so the hands follow the line of the thighs instead
   // of pointing diagonally away from the body (see the anime pose reference).
   const lh = nb('leftHand')
   const rh = nb('rightHand')
-  if (lh) lh.rotation.z = 0.5
-  if (rh) rh.rotation.z = -0.5
+  if (lh) lh.rotation.z = 0.14
+  if (rh) rh.rotation.z = -0.14
   for (const side of ['left', 'right']) {
     const s = side === 'left' ? -1 : 1
-    for (const [finger, a, b, c] of [['Index', 0.36, 0.42, 0.28], ['Middle', 0.40, 0.46, 0.30], ['Ring', 0.44, 0.48, 0.30], ['Little', 0.48, 0.50, 0.32]] as [string, number, number, number][]) {
+    for (const [finger, a, b, c] of [['Index', 0.14, 0.2, 0.12], ['Middle', 0.17, 0.22, 0.12], ['Ring', 0.2, 0.24, 0.14], ['Little', 0.24, 0.26, 0.16]] as [string, number, number, number][]) {
       const proximal = nb(`${side}${finger}Proximal`)
       const intermediate = nb(`${side}${finger}Intermediate`)
       const distal = nb(`${side}${finger}Distal`)
@@ -89,8 +89,8 @@ export async function createVRMLucy(): Promise<LucyRig | null> {
     }
     const thumbProximal = nb(`${side}ThumbProximal`)
     const thumbDistal = nb(`${side}ThumbDistal`)
-    if (thumbProximal) thumbProximal.rotation.z = s * 0.24
-    if (thumbDistal) thumbDistal.rotation.z = s * 0.26
+    if (thumbProximal) thumbProximal.rotation.z = s * 0.1
+    if (thumbDistal) thumbDistal.rotation.z = s * 0.12
   }
   // Remember the pose so update() can add breathing / idle micro-motion.
   const luaZ = lua ? lua.rotation.z : 0
