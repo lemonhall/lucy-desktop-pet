@@ -10,13 +10,13 @@ import * as THREE from 'three'
 export interface LucyRig {
   root: THREE.Group
   head: THREE.Group
-  hair: THREE.Group
-  eyeL: THREE.Group
-  eyeR: THREE.Group
-  mouthOpen: THREE.Mesh
-  mouthGroup: THREE.Group
-  chest: THREE.Group
-  aura: THREE.Group
+  hair?: THREE.Group
+  eyeL?: THREE.Group
+  eyeR?: THREE.Group
+  mouthOpen?: THREE.Mesh
+  mouthGroup?: THREE.Group
+  chest?: THREE.Group
+  aura?: THREE.Group
   setMouth(open: number): void
   setBlink(v: number): void
   update(t: number, dt: number, state: string): void

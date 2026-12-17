@@ -12,3 +12,6 @@ data/
 # third-party character models (do not redistribute)
 assets/models/
 
+public/models/
+resources/models/
+

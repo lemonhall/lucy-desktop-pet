@@ -17,6 +17,7 @@
     "dist": "npm run build && electron-builder --win nsis"
   },
   "dependencies": {
+    "@pixiv/three-vrm": "^3.6.1",
     "node-edge-tts": "^1.2.12",
     "three": "^0.187.0"
   },

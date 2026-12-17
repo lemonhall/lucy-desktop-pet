@@ -347,7 +347,13 @@ function onReminder(r: Reminder): void {
 }
 
 function registerIpc(): void {
-  ipcMain.handle('app:get-state', () => rendererState())
+ipcMain.handle('app:get-state', () => rendererState())
+ipcMain.handle('model:get-vrm', () => {
+  try {
+    const p = resourcePath('models/lucy.vrm')
+    return fs.existsSync(p) ? fs.readFileSync(p) : null
+  } catch { return null }
+})
   ipcMain.handle('chat:send', async (_e, rawText: any) => {
     const text = String(rawText || '').trim()
     if (!text) return { ok: false, error: 'empty' }

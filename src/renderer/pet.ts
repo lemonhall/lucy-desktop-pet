@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { createLucy } from './lucyModel'
+import { createLucy, type LucyRig } from './lucyModel'
+import { createVRMLucy } from './vrmLucy'
 import { VoiceListener } from './voice'
 
 const stage = document.getElementById('stage') as HTMLDivElement
@@ -13,7 +14,7 @@ renderer.setSize(window.innerWidth, window.innerHeight)
 renderer.setClearColor(0x000000, 0)
 renderer.outputColorSpace = THREE.SRGBColorSpace
 renderer.toneMapping = THREE.ACESFilmicToneMapping
-renderer.toneMappingExposure = 1.0
+renderer.toneMappingExposure = 0.95
 stage.appendChild(renderer.domElement)
 renderer.domElement.style.display = 'block'
 
@@ -22,20 +23,20 @@ const camera = new THREE.PerspectiveCamera(27, window.innerWidth / window.innerH
 camera.position.set(0, 1.36, 6.25)
 camera.lookAt(0, 1.19, 0)
 
-scene.add(new THREE.HemisphereLight(0xd9f4ff, 0x1b0e25, 1.05))
-const key = new THREE.DirectionalLight(0xfff3ee, 2.05)
+scene.add(new THREE.HemisphereLight(0xd9f4ff, 0x1b0e25, 0.36))
+const key = new THREE.DirectionalLight(0xfff3ee, 0.58)
 key.position.set(2.4, 3.6, 4.6)
 scene.add(key)
-const fill = new THREE.DirectionalLight(0x7bdfff, 0.92)
+const fill = new THREE.DirectionalLight(0x7bdfff, 0.12)
 fill.position.set(-3.2, 1.8, 2.6)
 scene.add(fill)
-const rimCyan = new THREE.PointLight(0x55e9ff, 34, 6, 2)
+const rimCyan = new THREE.PointLight(0x55e9ff, 3.5, 6, 2)
 rimCyan.position.set(-1.15, 2.05, -1.25)
 scene.add(rimCyan)
-const rimPink = new THREE.PointLight(0xff58c7, 30, 6, 2)
+const rimPink = new THREE.PointLight(0xff58c7, 3, 6, 2)
 rimPink.position.set(1.25, 1.65, -1.4)
 scene.add(rimPink)
-const rimWarm = new THREE.PointLight(0xffb58a, 10, 4, 2)
+const rimWarm = new THREE.PointLight(0xffb58a, 1.2, 4, 2)
 rimWarm.position.set(0.2, 0.55, 1.2)
 scene.add(rimWarm)
 
@@ -59,8 +60,14 @@ shadow.rotation.x = -Math.PI / 2
 shadow.position.set(0, 0.004, 0.03)
 scene.add(shadow)
 
-const rig = createLucy()
+let rig: LucyRig = createLucy()
 scene.add(rig.root)
+void createVRMLucy().then((vrmRig) => {
+  if (!vrmRig) return
+  scene.remove(rig.root)
+  rig = vrmRig
+  scene.add(rig.root)
+}).catch((err) => { console.warn('VRM load failed, keeping procedural fallback:', err) })
 
 let petState = 'idle'
 let settings: any = { voiceEnabled: true, wakeWordRequired: false }
@@ -327,8 +334,8 @@ function frame(now: number): void {
   // bubble fade
   if (bubble.classList.contains('show') && performance.now() > bubbleHideAt) bubble.classList.remove('show')
   // breathing halo pulse
-  rimCyan.intensity = 30 + Math.sin(elapsed * 1.3) * 6
-  rimPink.intensity = 27 + Math.sin(elapsed * 1.1 + 1.4) * 5
+  rimCyan.intensity = 3.5 + Math.sin(elapsed * 1.3) * 0.8
+  rimPink.intensity = 3 + Math.sin(elapsed * 1.1 + 1.4) * 0.7
   renderer.render(scene, camera)
   requestAnimationFrame(frame)
 }

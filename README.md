@@ -1,8 +1,15 @@
 # Lucy Desktop Pet
 
-Windows 11 独立 3D 桌宠。灵感来自赛博朋克霓虹夜之城的网跑者 Lucy：在透明置顶窗口里用 **Three.js** 实时渲染的原创程序化 3D 模型（白/青渐变长发、霓虹外套、黑色紧身衣、红色走线、青色赛博纹路），带常开语音、长期记忆和真实桌面工具。
+Windows 11 独立 3D 桌宠。主角使用现成的 VRoid VRM 模型 **「Lucy [VRoid] [CyberPunk]」by Kaoz**（BOOTH 免费发布），在透明置顶窗口里通过 **Three.js + @pixiv/three-vrm** 实时渲染，带常开语音、长期记忆和真实桌面工具。早期原创的程序化 3D 模型仍保留，只作为没有 VRM 文件时的备用外观。
 
-> 非官方同人/个人项目，不含 CDPR / 动画的任何模型、贴图、语音或其它资产；模型完全由 `src/renderer/lucyModel.ts` 的代码生成。仅在 Windows 11 上开发与验证。
+> 非官方同人/个人项目。VRM 作者 Kaoz，来源 [BOOTH item 4718874](https://booth.pm/ja/items/4718874)（页内 0 日元）。VRM 自带元数据：作者 Kaoz，标题 `Lucy [VRoid] [CyberPunk]`，`allowedUserName: Everyone`，`commercialUssageName: Disallow`，`violentUssageName: Disallow`，`sexualUssageName: Disallow`，`licenseName: Other`。**仅限本地个人非商业用途，不要再分发模型文件**；作者与 CDPR / 动画的原始权利归各自所有。仅在 Windows 11 上开发与验证。
+
+### VRM 模型文件
+
+- 本机文件：`resources/models/lucy.vrm`（17,334,296 bytes）。此文件已在 `.gitignore`，**不在公开仓库里**；GitHub 上克隆的代码没有它，会自动退回旧的程序化模型。要得到同样外观，从上面的 BOOTH 页面免费下载，保存为 `resources/models/lucy.vrm`。
+- 加载链路：主进程 `ipcMain.handle('model:get-vrm')` 读文件 → preload `window.lucy.getVrmData()` → `src/renderer/vrmLucy.ts` 用 `GLTFLoader + VRMLoaderPlugin` 解析。贴图嵌在 VRM 内，所以 CSP 的 `connect-src` 要多给一个 `blob:`。
+- 适配：VRM 0.0 朝向翻到相机方向并缩放到约 2.28 高；T-pose 的左右上臂放下成自然站姿；`blink` 表达式眨眼，`aa` 等元音表达式做说话口型；标准 humanoid 的 head/spine/hips 骨骼做跟随视线、呼吸和轻微摇摆；`vrm.update(dt)` 更新头发等 SpringBone。
+- 为了不过曝，`pet.ts` 的灯光已按 MToon 材质调低（半球 0.36、主光 0.58、补光 0.12、曝光 0.95）；聊天窗与旧模型不受影响。
 
 ![Lucy 桌宠](docs/preview/lucy-pet.png)
 
@@ -97,9 +104,11 @@ electron/sensevoice.ts 本地 sherpa-onnx SenseVoice 识别
 electron/ps.ts         超时安全的 pwsh/powershell 子进程与路径解析
 src/renderer/pet.ts    透明桌宠窗口：Three.js 场景、拖拽/点击穿透、悬浮气泡、VAD、语音播放
 src/renderer/lucyModel.ts  原创程序化 3D Lucy（约 250 个几何体；头发/眼睛/嘴/外套/紧身衣/靴子/赛博线）
+src/renderer/vrmLucy.ts    加载 Kaoz VRM：@pixiv/three-vrm、表情、humanoid 姿态、SpringBone
 src/renderer/voice.ts  渐变式能量 VAD + 16k WAV 编码
 src/renderer/chat.ts   / chat.css：玻璃霓虹聊天窗 + 设置弹窗
 resources/*.ps1        Windows SAPI/媒体键/窗口枚举辅助
+resources/models/lucy.vrm  第三方 VRM 模型（gitignored，不上传）
 tools/start-dev.ps1   开发启动器（清 ELECTRON_RUN_AS_NODE，可选 -NoSandbox）
 ```
 
@@ -116,5 +125,5 @@ tools/start-dev.ps1   开发启动器（清 ELECTRON_RUN_AS_NODE，可选 -NoSan
 - 工具自测：`get_time`、`get_active_window`、`list_windows`（16 个窗口）、`take_screenshot`、剪贴板读取、提醒创建/列出/取消、`remember/recall/forget`、拒绝 `type_text` 且未发送按键、用户同意后 `run_shell` 返回 `lucy-selftest-ok`，审计/确认路径均走通。
 - 真实 DeepSeek 调用：对「用很短的口气介绍一下你自己，再顺手查一下现在本地几点。」模型自动调用 `get_time`（工具循环 1 次）并回复本地时间；未出现暗黑相关人设。
 - 语音：Edge TTS（`audio/mpeg` 20592 bytes）和本地 SenseVoice（识别回 `你好，我是露西。打开记事本。`）均通过 Electron 主进程模块自测。Windows SAPI 的 TTS/STT 脚本在独立 PowerShell 下通过，但在本机 DSH 受限会话里从 Electron 子进程调用不稳定，所以代码里做了 Edge TTS → SAPI、SenseVoice → SAPI 的回退；正常桌面启动时 SAPI 应该可用。真实麦克风采集/回声消除只能在桌面交互时听感验证；本会话没有自动验证真人说话。
-- 限制：程序化 3D 是低多边形手办风，不是官方 2D 立绘的精确复刻；发型/面部/服装比例仍是近似。单屏透明窗截图在隐藏窗口时 DOM 气泡可能不入帧，`--smoke` 会先 `showInactive` 再截图；实际显示正常。
-- 依赖：Electron `33.4.11`（本机 DSH 嵌入终端的 sandbox 限制下需要 `--no-sandbox`；普通启动不需要）、Three.js `0.187`、Vite 8、TypeScript 5.9、node-edge-tts。`pnpm-lock.yaml` 已锁定。
+- VRM 已通过 `--smoke` 截图验证：模型、32 张贴图、眨眼与待机正常显示；`docs/preview/lucy-pet.png` 即 VRM 版截图（角色偏手办比例、姿势为自然下垂；表情按 VRM 标准映射）。只在 idle 状态截了图；说话口型/抬头低头/拖拽点击的 VRM 交互按代码路径接通，未逐一做动画录屏验证。
+- 依赖：Electron `33.4.11`（本机 DSH 嵌入终端的 sandbox 限制下需要 `--no-sandbox`；普通启动不需要）、Three.js `0.187`、`@pixiv/three-vrm 3.6.1`、Vite 8、TypeScript 5.9、node-edge-tts。`pnpm-lock.yaml` 已锁定。
