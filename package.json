@@ -5,7 +5,7 @@
   "description": "A standalone Windows 11 3D desktop companion inspired by a neon netrunner, with always-on voice, memory and desktop tools.",
   "main": "dist-electron/electron/main.js",
   "author": "lemonhall",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "build:main": "tsc -p tsconfig.main.json",
     "build:renderer": "vite build",
