@@ -141,3 +141,7 @@ tools/start-dev.ps1   开发启动器（清 ELECTRON_RUN_AS_NODE，可选 -NoSan
 - VRMA 验证：启动日志 `[vrm] idle VRMA loaded; duration=170.03s tracks=53`；3.8 秒与 12 秒两次 smoke 截图姿势明显不同（自然垂手 → 略微歪头/手放身前），证明 AnimationMixer 在推进；没有报错。`VRMLookAtQuaternionProxy` 会自动创建（three-vrm 的提示，不是错误）。
 - 换上动画后重新用真实 Windows 光标/鼠标输入脚本（`shots/ui_drag_test.ps1`，不进仓库）测了交互：悬停躯干后 `ignoreMouseEvents` 切成 false；拖动使窗口从 `(1299,252)` 移到 `(1448,332)`（dx=149, dy=80）；松手后单击模型出现第二个窗口（聊天窗）。拖拽/点击在动画版本仍正常。
 - Electron `33.4.11`（本机这个 Windows 会话的 sandbox 限制下启动必须带 `--no-sandbox`，用项目根目录 `start-lucy.cmd`）、Three.js `0.187`、`@pixiv/three-vrm 3.6.1`、`@pixiv/three-vrm-animation 3.6.1`、Vite 8、TypeScript 5.9、node-edge-tts。`pnpm-lock.yaml` 已锁定。可回滚点：`v0.3.3`（`581374b`，无 VRMA 的静态姿态版本）和 `v0.4.0`（首个 VRMA 待机版本）。
+
+---
+
+> **License notice (2026-12-20):** this repository is licensed under the **MIT + NO CLAUDE License (MITNC-1.0)** — see [LICENSE](LICENSE). It supersedes earlier license statements in this README. Third-party components keep their original licenses. Upstream license: https://github.com/the-shop/mitnc
